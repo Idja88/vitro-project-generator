@@ -94,6 +94,26 @@ describe('ProjectPage', () => {
     ])
   })
 
+  it('без изменений в папках: окно «Готово» не показывается, только уведомление', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      'GET projects/P1': project(SAVED),
+      'GET config': CONFIG,
+      'POST projects/P1/structure/preview': { actions: [], summary: { create: 0, remove: 0, restore: 0 } },
+      'POST projects/P1/structure': (body: unknown) => ({ matrix: body, project_link: 'http://vitro/item/PF' }),
+    })
+    renderWithProviders(<ProjectPage projectId="P1" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Обновить структуру' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Проверьте изменения' })
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить матрицу' }))
+
+    expect(await screen.findByText('Матрица сохранена')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === 'projects/P1/structure')).toBe(true)
+    expect(screen.queryByRole('link', { name: 'Открыть в Vitro-CAD' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Готово')).not.toBeInTheDocument()
+  })
+
   it('выделение строки и удаление через подтверждение', async () => {
     const user = userEvent.setup()
     mockApi({ 'GET projects/P1': project(SAVED), 'GET config': CONFIG })

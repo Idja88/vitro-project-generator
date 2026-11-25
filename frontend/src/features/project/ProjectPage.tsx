@@ -91,11 +91,18 @@ export function ProjectPage({ projectId }: { projectId: string }) {
 
   function confirmApply() {
     if (!pending) return
+    // Папки не менялись (например, только перестановка строк и столбцов): окно «Готово» не нужно
+    const summary = preview.data?.summary
+    const onlyMatrix = summary !== undefined && summary.create + summary.remove + summary.restore === 0
     apply.mutate(pending, {
       onSuccess: (res) => {
         setModal(null)
         setPending(null)
-        setResult(res)
+        if (onlyMatrix) {
+          notifications.show({ color: 'teal', message: 'Матрица сохранена' })
+        } else {
+          setResult(res)
+        }
       },
       onError: (error) => notifyError('Не удалось создать структуру', error),
     })
