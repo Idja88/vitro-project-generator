@@ -6,10 +6,10 @@
 import copy
 
 from flask import current_app
-from jsondiff import diff
 from loguru import logger
 
 from vitro_generator import vitro_cad_api as vc
+from vitro_generator.services.matrix import parse_matrix
 
 # Псевдо-объект: марки создаются непосредственно в папке проекта (под якорем), без папки объекта
 NULL_OBJECT_ID = "00000000-0000-0000-0000-000000000000"
@@ -309,6 +309,19 @@ def find_object_parent(token, project_folder_id):
     return project_folder_id
 
 
+def saved_matrix(token, project_id):
+    """Матрица, сохранённая сейчас в карточке проекта, или None (новый проект или не удалось прочитать)."""
+    item = vc.get_mp_item(token, project_id)
+    raw = ((item or {}).get("fieldValueMap") or {}).get("selection_matrix")
+    if not raw:
+        return None
+    try:
+        return parse_matrix(raw)
+    except (ValueError, TypeError):
+        logger.warning("Сохранённая матрица проекта {} не читается, будет перезаписана", project_id)
+        return None
+
+
 def apply_matrix(token, request_data):
     """Создаёт / удаляет / восстанавливает папки по матрице и сохраняет её в карточке проекта.
 
@@ -321,6 +334,10 @@ def apply_matrix(token, request_data):
         project_id,
         len(selection_matrix["objects"]),
     )
+
+    # Сравниваем итог с тем, что сохранено в Vitro-CAD, а не с запросом: иначе перестановка строк
+    # и столбцов без изменений в папках не сохранялась бы
+    stored = saved_matrix(token, project_id)
 
     project_template_data = prepare_template_data(token, current_app.config["PROJECT_TEMPLATE_FOLDER_ID"])
     mark_template_data = prepare_template_data(token, current_app.config["MARK_TEMPLATE_FOLDER_ID"])
@@ -336,8 +353,8 @@ def apply_matrix(token, request_data):
     for obj in selection_matrix["objects"]:
         process_object(token, object_parent_id, obj, mark_template_data)
 
-    # Сохраняем матрицу, если обработка её изменила
-    if diff(selection_matrix, request_data):
+    # Сохраняем матрицу, если она хоть чем-то отличается от сохранённой, включая порядок строк и столбцов
+    if selection_matrix != stored:
         update_project_info(token, selection_matrix)
     else:
         logger.info("Матрица выбора проекта {} не изменилась, сохранение не требуется", project_id)
