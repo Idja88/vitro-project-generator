@@ -40,7 +40,8 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   const [state, dispatch] = useReducer(matrixReducer, undefined, emptyState)
   const [modal, setModal] = useState<'objects' | 'mark' | 'preview' | null>(null)
   const [pending, setPending] = useState<SelectionMatrix | null>(null)
-  const [result, setResult] = useState<ApplyResult | null>(null)
+  // created: структура создавалась впервые — запоминаем до сохранения, потом проект перечитывается
+  const [result, setResult] = useState<(ApplyResult & { created: boolean }) | null>(null)
   const [exporting, setExporting] = useState(false)
 
   // Состояние редактора пересобирается из сохранённой матрицы при загрузке и после сохранения
@@ -94,6 +95,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
     // Папки не менялись (например, только перестановка строк и столбцов): окно «Готово» не нужно
     const summary = preview.data?.summary
     const onlyMatrix = summary !== undefined && summary.create + summary.remove + summary.restore === 0
+    const created = !data.isGenerated
     apply.mutate(pending, {
       onSuccess: (res) => {
         setModal(null)
@@ -101,7 +103,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         if (onlyMatrix) {
           notifications.show({ color: 'teal', message: 'Матрица сохранена' })
         } else {
-          setResult(res)
+          setResult({ ...res, created })
         }
       },
       onError: (error) => notifyError('Не удалось создать структуру', error),
@@ -242,7 +244,9 @@ export function ProjectPage({ projectId }: { projectId: string }) {
       />
       <Modal opened={result !== null} onClose={() => setResult(null)} title="Готово">
         <Stack>
-          <Text>Структура проекта «{result?.matrix.name}» создана или обновлена.</Text>
+          <Text>
+            Структура проекта «{result?.matrix.name}» успешно {result?.created ? 'создана' : 'обновлена'}.
+          </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setResult(null)}>
               Закрыть
