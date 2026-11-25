@@ -5,8 +5,10 @@ import {
   buildSelectionMatrix,
   cellKey,
   columnKey,
+  columnsToAdd,
   duplicateRows,
   emptyState,
+  expandMarkNumbers,
   matrixReducer,
   stateFromMatrix,
   validMarkNumber,
@@ -220,7 +222,7 @@ describe('matrixReducer', () => {
     let state = withChecks([KORPUS], [AR], [])
     // дубль по id, дубль по имени и один новый объект
     state = matrixReducer(state, { type: 'addRows', rows: [KORPUS, { id: 'O9', name: 'Корпус', number: '' }, SKLAD] })
-    state = matrixReducer(state, { type: 'addColumn', column: { ...AR } })
+    state = matrixReducer(state, { type: 'addColumns', columns: [{ ...AR }] })
 
     expect(state.rows).toEqual([KORPUS, SKLAD])
     expect(state.columns).toEqual([AR])
@@ -259,5 +261,39 @@ describe('проверки', () => {
     ['1.5', false],
   ])('validMarkNumber(%s) = %s', (value, expected) => {
     expect(validMarkNumber(value)).toBe(expected)
+  })
+})
+
+describe('пакетное добавление разделов', () => {
+  it('expandMarkNumbers: числа и диапазоны в порядке ввода, без повторов', () => {
+    expect(expandMarkNumbers(['1-3', '5', '2', '7–8'])).toEqual({ numbers: ['1', '2', '3', '5', '7', '8'], invalid: [] })
+  })
+
+  it.each([['0'], ['100'], ['01'], ['5-2'], ['1-100'], ['абв'], ['1.5']])('expandMarkNumbers отвергает «%s»', (token) => {
+    expect(expandMarkNumbers([token])).toEqual({ numbers: [], invalid: [token] })
+  })
+
+  it('validMarkNumber, как и бэкенд, не принимает ведущие нули', () => {
+    expect(validMarkNumber('01')).toBe(false)
+  })
+
+  it('columnsToAdd пропускает колонки, которые уже есть в таблице или в списке', () => {
+    const state = withChecks([], [AR], [])
+    const pending: Column[] = [{ id: 'M1', name: 'АР', number: '2' }]
+
+    const { add, skipped } = columnsToAdd(state, pending, { id: 'M1', name: 'АР' }, ['', '1', '2', '3', '3'])
+
+    expect(add.map(columnKey)).toEqual(['M1|1', 'M1|3'])
+    expect(skipped.map(columnKey)).toEqual(['M1|', 'M1|2', 'M1|3'])
+  })
+
+  it('addColumns добавляет пачку в порядке списка без дубликатов', () => {
+    let state = withChecks([], [AR], [])
+    state = matrixReducer(state, {
+      type: 'addColumns',
+      columns: [KZH2, { ...AR }, { id: 'M1', name: 'АР', number: '1' }, KZH2],
+    })
+
+    expect(state.columns.map(columnKey)).toEqual(['M1|', 'M2|2', 'M1|1'])
   })
 })

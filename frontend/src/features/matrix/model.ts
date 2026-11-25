@@ -166,9 +166,59 @@ export function buildSelectionMatrix(
 
 // --- проверки перед добавлением ---
 
-/** Номер раздела: пусто или целое 1–99 (то же правило, что validate_matrix на бэкенде). */
+const MARK_NUMBER = /^[1-9]\d?$/
+
+/** Номер раздела: пусто или целое 1–99 без ведущих нулей (то же правило, что validate_matrix на бэкенде). */
 export function validMarkNumber(value: string | number): boolean {
-  return value === '' || (Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 99)
+  return value === '' || MARK_NUMBER.test(String(value))
+}
+
+/**
+ * Номера раздела из меток поля ввода: «3» или диапазон «1-4» (включительно, допустимы тире «–» и «—»).
+ * Возвращает номера 1–99 без повторов в порядке ввода и метки, которые не удалось разобрать.
+ */
+export function expandMarkNumbers(tokens: string[]): { numbers: string[]; invalid: string[] } {
+  const numbers: string[] = []
+  const invalid: string[] = []
+  const push = (n: string) => {
+    if (!numbers.includes(n)) numbers.push(n)
+  }
+
+  for (const raw of tokens) {
+    const token = raw.trim().replace(/[–—]/g, '-')
+    if (!token) continue
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(token)
+    if (range && MARK_NUMBER.test(range[1]) && MARK_NUMBER.test(range[2]) && Number(range[1]) <= Number(range[2])) {
+      for (let n = Number(range[1]); n <= Number(range[2]); n++) push(String(n))
+    } else if (MARK_NUMBER.test(token)) {
+      push(token)
+    } else {
+      invalid.push(raw)
+    }
+  }
+  return { numbers, invalid }
+}
+
+/**
+ * Колонки раздела для добавления: по одной на каждый номер ('' — раздел без номера).
+ * Колонки, которые уже есть в таблице или в списке к добавлению, не повторяются и попадают в skipped.
+ */
+export function columnsToAdd(
+  state: MatrixState,
+  pending: Column[],
+  mark: { id: string; name: string },
+  numbers: string[],
+): { add: Column[]; skipped: Column[] } {
+  const add: Column[] = []
+  const skipped: Column[] = []
+  for (const number of numbers) {
+    const column: Column = { id: mark.id, name: mark.name, number }
+    const key = columnKey(column)
+    const taken = hasColumn(state, column) || [...pending, ...add].some((c) => columnKey(c) === key)
+    if (taken) skipped.push(column)
+    else add.push(column)
+  }
+  return { add, skipped }
 }
 
 /** Объекты, которые уже есть в таблице (по id или по имени, как в прежней версии). */
@@ -185,7 +235,7 @@ export function hasColumn(state: MatrixState, column: Column): boolean {
 export type MatrixAction =
   | { type: 'reset'; state: MatrixState }
   | { type: 'addRows'; rows: Row[] }
-  | { type: 'addColumn'; column: Column }
+  | { type: 'addColumns'; columns: Column[] }
   | { type: 'toggleCell'; rowId: string; colKey: string }
   | { type: 'toggleRowSelection'; rowId: string }
   | { type: 'toggleColumnSelection'; colKey: string }
@@ -220,8 +270,14 @@ export function matrixReducer(state: MatrixState, action: MatrixAction): MatrixS
       return fresh.length ? { ...state, rows: [...state.rows, ...fresh] } : state
     }
 
-    case 'addColumn':
-      return hasColumn(state, action.column) ? state : { ...state, columns: [...state.columns, action.column] }
+    case 'addColumns': {
+      const fresh: Column[] = []
+      for (const column of action.columns) {
+        const key = columnKey(column)
+        if (!hasColumn(state, column) && !fresh.some((c) => columnKey(c) === key)) fresh.push(column)
+      }
+      return fresh.length ? { ...state, columns: [...state.columns, ...fresh] } : state
+    }
 
     case 'toggleCell':
       return { ...state, checked: toggled(state.checked, cellKey(action.rowId, action.colKey)) }

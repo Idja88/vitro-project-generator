@@ -9,7 +9,8 @@ import type { ReactElement } from 'react'
 export function renderWithProviders(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
-    <MantineProvider>
+    // env="test": без анимаций и порталов — выпадающие списки и окна открываются сразу в jsdom
+    <MantineProvider env="test">
       <ModalsProvider>
         <Notifications />
         <QueryClientProvider client={client}>{ui}</QueryClientProvider>
