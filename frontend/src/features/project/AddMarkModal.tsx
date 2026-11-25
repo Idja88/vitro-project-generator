@@ -107,8 +107,8 @@ export function AddMarkModal({ opened, onClose, listUrl, state, onAdd }: Props) 
           data-autofocus
         />
         <TagsInput
-          label="Номера раздела"
-          description="Числа 1–99 и диапазоны: 1, 2, 5-7. Enter, пробел или запятая — следующий номер"
+          label="Номера подразделов"
+          description="Укажите номера подразделов, можно указывать диапазоном от 1 до 99"
           placeholder="Например: 1-3, 5"
           value={tokens}
           onChange={setTokens}
@@ -119,7 +119,7 @@ export function AddMarkModal({ opened, onClose, listUrl, state, onAdd }: Props) 
         />
         <Group justify="space-between">
           <Checkbox
-            label="Без номера (основной раздел)"
+            label="Основной раздел (без номера)"
             checked={withoutNumber}
             onChange={(e) => setWithoutNumber(e.currentTarget.checked)}
           />

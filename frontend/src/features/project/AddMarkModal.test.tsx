@@ -25,7 +25,7 @@ async function chooseSection(user: ReturnType<typeof userEvent.setup>, label: st
 }
 
 const numbersInput = () => screen.getByPlaceholderText('Например: 1-3, 5')
-const withoutNumber = () => screen.getByRole('checkbox', { name: 'Без номера (основной раздел)' })
+const withoutNumber = () => screen.getByRole('checkbox', { name: 'Основной раздел (без номера)' })
 
 describe('AddMarkModal: пакетное добавление разделов', () => {
   it('раздел с номерами и диапазоном, затем ещё один без номера — добавляются разом', async () => {
