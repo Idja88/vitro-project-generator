@@ -66,6 +66,7 @@ Stored as JSON in the project's `selection_matrix` field and round-tripped:
 - A mark is identified by `id` **plus** `number` (АР1 ≠ АР2). In code the column key is the string `id|number` (`services/matrix.mark_key`, frontend `columnKey`), but it is never stored.
 - Object id `00000000-0000-0000-0000-000000000000` is the pseudo-object «Общий объект»: marks go straight under the project folder.
 - `mark_order` is the optional left-to-right column order as `{id, number}` objects. Readers ignore entries that are not such objects (columns then fall back to first-appearance order); the next save writes the current order. Row order is simply the order of `objects`.
+- `apply_matrix` saves the resulting matrix whenever it differs from the one currently stored in the project card (plain `!=`, order-sensitive), so reordering rows or columns is saved even when no folders change; an identical matrix is not written.
 - `buildSelectionMatrix` (frontend) and `services/preview.plan_actions` (backend) must follow the same rules as `services/structure.process_object/process_mark`; tests compare preview against apply.
 
 ## Gotchas

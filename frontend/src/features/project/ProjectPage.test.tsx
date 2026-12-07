@@ -83,6 +83,7 @@ describe('ProjectPage', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Обновить структуру' }))
     expect(await screen.findByRole('link', { name: 'Открыть в Vitro-CAD' })).toHaveAttribute('href', 'http://vitro/item/PF')
+    expect(screen.getByText('Структура проекта «Проект» успешно обновлена.')).toBeInTheDocument()
     expect(screen.queryByText('http://vitro/item/PF')).not.toBeInTheDocument()
 
     const sent = calls.find((c) => c.method === 'POST' && c.path === 'projects/P1/structure')?.body as SelectionMatrix
@@ -92,6 +93,54 @@ describe('ProjectPage', () => {
       { id: 'M1', number: '' },
       { id: 'M2', number: '2' },
     ])
+  })
+
+  it('первое создание структуры: «успешно создана», даже после перечитывания проекта', async () => {
+    const user = userEvent.setup()
+    let saved = false
+    mockApi({
+      // до сохранения структура не создана, после — проект перечитывается уже как созданный
+      'GET projects/P1': () => ({ ...project(SAVED), isGenerated: saved }),
+      'GET config': CONFIG,
+      'POST projects/P1/structure/preview': {
+        actions: [{ type: 'create', kind: 'project', name: 'Проект', object: null }],
+        summary: { create: 1, remove: 0, restore: 0 },
+      },
+      'POST projects/P1/structure': (body: unknown) => {
+        saved = true
+        return { matrix: body, project_link: 'http://vitro/item/PF' }
+      },
+    })
+    renderWithProviders(<ProjectPage projectId="P1" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Создать структуру' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Проверьте изменения' })
+    await user.click(within(dialog).getByRole('button', { name: 'Создать структуру' }))
+
+    expect(await screen.findByText('Структура проекта «Проект» успешно создана.')).toBeInTheDocument()
+    // проект уже перечитан как созданный, а текст окна не поменялся
+    expect(await screen.findByText('Структура создана')).toBeInTheDocument()
+    expect(screen.getByText('Структура проекта «Проект» успешно создана.')).toBeInTheDocument()
+  })
+
+  it('без изменений в папках: окно «Готово» не показывается, только уведомление', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi({
+      'GET projects/P1': project(SAVED),
+      'GET config': CONFIG,
+      'POST projects/P1/structure/preview': { actions: [], summary: { create: 0, remove: 0, restore: 0 } },
+      'POST projects/P1/structure': (body: unknown) => ({ matrix: body, project_link: 'http://vitro/item/PF' }),
+    })
+    renderWithProviders(<ProjectPage projectId="P1" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Обновить структуру' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Проверьте изменения' })
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить матрицу' }))
+
+    expect(await screen.findByText('Матрица сохранена')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === 'projects/P1/structure')).toBe(true)
+    expect(screen.queryByRole('link', { name: 'Открыть в Vitro-CAD' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Готово')).not.toBeInTheDocument()
   })
 
   it('выделение строки и удаление через подтверждение', async () => {

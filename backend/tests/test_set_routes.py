@@ -121,17 +121,18 @@ def test_s3_pseudo_object_creates_no_object_folder(auth_client, vitro):
 # --- S4: идемпотентность без изменений ---
 
 
-def test_s4_unchanged_matrix_is_not_saved(auth_client, vitro):
+def test_s4_unchanged_matrix_is_not_saved(auth_client, vitro_factory):
     selection = matrix(
         [obj("O1", "Объект", [mark("M1", "АР", folder="MF1")], folder="OF")],
         folder="PF",
     )
+    fake = vitro_factory(saved_matrix=selection)
     response = post(auth_client, selection)
 
     assert response.status_code == 201
     assert response.get_json()["matrix"] == selection
-    assert vitro.calls_of("update_mp_list") == []
-    assert vitro.calls_of("copy_mp_item") == []
+    assert fake.calls_of("update_mp_list") == []
+    assert fake.calls_of("copy_mp_item") == []
 
 
 # --- S5–S7: удаление и восстановление марок ---
@@ -195,7 +196,6 @@ def test_s7_mark_not_in_recycle_bin_keeps_flags(auth_client, vitro_factory):
     assert fake.calls_of("restore_mp_item") == []
     result_mark = response.get_json()["matrix"]["objects"][0]["marks"][0]
     assert result_mark["deleted"] is True and result_mark["to_restore"] is True
-    assert fake.updates("CT-PROJ") == [], "матрица не изменилась — сохранять нечего"
 
 
 def test_s7b_failed_restore_keeps_flags(auth_client, vitro_factory):
