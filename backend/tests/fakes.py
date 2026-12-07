@@ -5,6 +5,8 @@ FakeVitro воспроизводит контракт функций vitro_cad_a
 Все вызовы записываются в `calls` для проверки порядка и аргументов.
 """
 
+import json
+
 # Фейковые идентификаторы, совпадают с переменными окружения из conftest.py
 IDS = {
     "PROJECT_LIST_ID": "L-PROJ",
@@ -62,12 +64,12 @@ class FakeVitro:
         get_item_none=False,
         login_ok=True,
         unauthorized=False,
+        saved_matrix=None,
     ):
         self.calls = []
-        self.login_ok = login_ok
-        self.unauthorized = (
-            unauthorized  # Vitro-CAD отвечает 401 на любой вызов с токеном  # get_mp_token: "ADMIN-TOKEN" или None
-        )
+        self.login_ok = login_ok  # get_mp_token: "ADMIN-TOKEN" или None
+        self.unauthorized = unauthorized  # Vitro-CAD отвечает 401 на любой вызов с токеном
+        self.saved_matrix = saved_matrix  # матрица, уже сохранённая в карточке проекта
         self.counter = 0
         self.fail_on = set(fail_on)  # content_type_id, на которых update_mp_list вернёт None
         self.anchor = anchor  # найден ли якорь шаблона в папке проекта
@@ -147,6 +149,8 @@ class FakeVitro:
             return None
         if self.items is not None:
             return self.items.get(item_id)
+        if self.saved_matrix is not None and item_id == self.saved_matrix["id"]:
+            return {"id": item_id, "fieldValueMap": {"selection_matrix": json.dumps(self.saved_matrix)}}
         return {"id": item_id, "siteId": "S", "listId": IDS["DOCUMENT_LIST_ID"]}
 
     def copy_mp_item(self, token, to_item_id, data):
