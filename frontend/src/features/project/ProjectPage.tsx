@@ -232,7 +232,7 @@ export function ProjectPage({ projectId }: { projectId: string }) {
         onClose={() => setModal(null)}
         listUrl={config.data?.markListUrl ?? null}
         state={state}
-        onAdd={(column) => dispatch({ type: 'addColumn', column })}
+        onAdd={(columns) => dispatch({ type: 'addColumns', columns })}
       />
       <PreviewModal
         opened={modal === 'preview'}

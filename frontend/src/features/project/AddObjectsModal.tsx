@@ -60,7 +60,7 @@ export function AddObjectsModal({ opened, onClose, parentId, listUrl, state, onA
         )}
         <MultiSelect
           label="Объекты"
-          placeholder={objects.isLoading ? 'Загрузка…' : 'Начните вводить название'}
+          placeholder={objects.isLoading ? 'Загрузка…' : 'Выберите объекты'}
           data={data}
           value={selected}
           onChange={setSelected}
